@@ -1,3 +1,4 @@
+import pytest
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -75,3 +76,19 @@ def test_cli_exit_code_and_html(tmp_path, capsys):
     out = tmp_path / "r.html"
     assert main([str(SAMPLE), "--year", "2026", "--html", str(out)]) == 2
     assert "Possible account compromise" in out.read_text()
+
+
+EXPECTED = {
+    "clean.log": set(),
+    "spray.log": {("Password spraying", "193.32.162.8"), ("Password spraying", "141.98.11.60"), ("Brute force", "77.90.185.14")},
+    "slow.log": {("Possible account compromise", "91.240.118.9")},
+    "night.log": {("Possible account compromise", "103.75.201.4"), ("Brute force", "103.75.201.4"),
+                  ("Off-hours login", "103.75.201.4"), ("Brute force", "45.141.84.120")},
+    "vpn_logins.csv": {("Password spraying", "198.51.100.23"), ("Possible account compromise", "203.0.113.77")},
+}
+
+
+@pytest.mark.parametrize("name,expected", EXPECTED.items())
+def test_extra_samples(name, expected):
+    alerts = run_all(parse_file(SAMPLE.parent / name, 2026))
+    assert {(a.rule, a.ip) for a in alerts} == expected
